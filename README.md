@@ -5,7 +5,7 @@ new enquiries, clients and ignored, and sends the replies a lawyer approves. Cre
 contracts comes next.
 
 - `uhi_back`: the Flask server and its MongoDB database
-- `uhi_front`: the Flutter app (not started)
+- `uhi_front`: the Flutter app for Android
 
 ## Run the server
 
@@ -35,6 +35,47 @@ Tests need a MongoDB on this computer. They create their own database and remove
 ```
 python -m pytest
 ```
+
+## Run the app
+
+You need Flutter 3.50 or newer and an Android phone with Android 11 or newer.
+
+```
+cd uhi_front
+flutter pub get
+flutter run --release
+```
+
+To make the APK:
+
+```
+flutter build apk --release --target-platform android-arm64
+```
+
+It is saved as `build/app/outputs/flutter-apk/app-release.apk`. GitHub also builds one for every change:
+open Actions, choose the newest "App checks and APK" run and download `uhi-apk`. Each of those is signed
+with a different temporary key, so Android asks you to uninstall the old one first, which also deletes
+the downloaded AI models. APKs built on your own computer update in place.
+
+The first screen offers sample messages, which need no account and no server. To use a real server, tap
+Server on the sign-in screen, or build it in with `--dart-define=UHI_SERVER=https://your-server`. To use
+the server on your own computer, run it with `flask --app main run --host 0.0.0.0` and enter
+`http://` and your computer's Wi-Fi address with `:5000`.
+
+Tests: `flutter analyze` and `flutter test`.
+
+### The offline AI
+
+The models are downloaded once from Hugging Face in Settings and then run on the phone:
+
+| | File | Size | Licence on its page |
+|---|---|---|---|
+| Small | [Gemma 4 E2B, abliterated](https://huggingface.co/csabag76/gemma-4-E2B-it-abliterated-litert-lm) | 2.6 GB | Apache 2.0 |
+| Larger | [Gemma 4 E4B, abliterated](https://huggingface.co/olekk/gemma-4-E4B-it-abliterated-litert-lm) | 3.7 GB | Apache 2.0, but its page also says research and personal use only |
+
+Settle the larger model's terms before charging for Uhi. The addresses are in
+`uhi_front/lib/utils/uhi_ai.dart`. The AI can only write into the reply box or a summary. Sending is
+always the lawyer's own tap.
 
 ## Test it online for free with Railway
 
@@ -76,4 +117,4 @@ a link that opens WhatsApp with the text already written.
 ## Not built yet
 
 Email confirmation and password reset, downloading attachments, phone notifications, connecting a number
-from inside the app, payments, and the AI features, which will run on the phone.
+from inside the app, payments, creating and reviewing contracts, and talking to Uhi from WhatsApp.

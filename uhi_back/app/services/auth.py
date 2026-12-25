@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from uuid import uuid4
 
@@ -13,6 +13,8 @@ from flask_jwt_extended import (
 )
 
 from app.extensions import jwt, mongo
+
+LOST_ANSWER = timedelta(minutes=2)
 
 
 def utcnow():
@@ -43,21 +45,35 @@ def start_session(lawyer_id):
 
 
 def refresh_session():
-    """Swap a refresh token for a new pair. Reusing an old one ends the session."""
-    claims = get_jwt()
-    refresh_id = str(uuid4())
+    """Swap a refresh token for a new pair. Reusing an old one ends the session.
+
+    A phone can lose the answer on a bad connection, so the token just before the
+    current one still works for a short time.
+    """
+    claims, now, refresh_id = get_jwt(), utcnow(), str(uuid4())
     changed = mongo.sessions.update_one(
         {"_id": claims["sid"], "refresh_id": claims.get("rid")},
         {
             "$set": {
                 "refresh_id": refresh_id,
-                "expires_at": utcnow() + current_app.config["JWT_REFRESH_TOKEN_EXPIRES"],
+                "previous_refresh_id": claims.get("rid"),
+                "refreshed_at": now,
+                "expires_at": now + current_app.config["JWT_REFRESH_TOKEN_EXPIRES"],
             }
         },
     ).modified_count
     if not changed:
-        end_session(claims["sid"])
-        return None
+        session = mongo.sessions.find_one(
+            {
+                "_id": claims["sid"],
+                "previous_refresh_id": claims.get("rid"),
+                "refreshed_at": {"$gt": now - LOST_ANSWER},
+            }
+        )
+        if not session:
+            end_session(claims["sid"])
+            return None
+        refresh_id = session["refresh_id"]
     return _tokens(ObjectId(get_jwt_identity()), claims["sid"], refresh_id)
 
 

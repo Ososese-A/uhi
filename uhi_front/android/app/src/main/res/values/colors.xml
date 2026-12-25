@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Russian violet, also UhiColors.uhiViolet -->
+    <color name="uhi_violet">#23194E</color>
+</resources>

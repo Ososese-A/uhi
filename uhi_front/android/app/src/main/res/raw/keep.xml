@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icons are looked up by name at runtime, so stop resource shrinking from removing them. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notification,@drawable/ic_launcher_foreground,@drawable/ic_logo,@mipmap/ic_launcher,@mipmap/ic_launcher_round" />

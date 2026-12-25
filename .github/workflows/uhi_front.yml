@@ -1,0 +1,35 @@
+name: App checks and APK
+on:
+  push:
+    paths: ['uhi_front/**', '.github/workflows/uhi_front.yml']
+  pull_request:
+    paths: ['uhi_front/**', '.github/workflows/uhi_front.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: uhi_front
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Flutter
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release --target-platform android-arm64 --dart-define=UHI_SERVER=${{ vars.UHI_SERVER }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uhi-apk
+          path: uhi_front/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30

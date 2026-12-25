@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from app.extensions import mongo
+from app.services.auth import utcnow
 
 
 def test_signup_hides_the_password_and_does_not_list_the_lawyer(lawyer):
@@ -28,6 +31,9 @@ def test_reusing_an_old_refresh_token_ends_the_session(client, lawyer):
     old = {"Authorization": f"Bearer {lawyer.tokens['refresh_token']}"}
     fresh = client.post("/api/auth/refresh", headers=old)
     assert fresh.status_code == 200
+    # Right away it still works, in case the phone never got the answer.
+    assert client.post("/api/auth/refresh", headers=old).status_code == 200
+    mongo.sessions.update_many({}, {"$set": {"refreshed_at": utcnow() - timedelta(minutes=3)}})
     assert client.post("/api/auth/refresh", headers=old).status_code == 401
     new = {"Authorization": f"Bearer {fresh.json['data']['access_token']}"}
     assert client.get("/api/me", headers=new).status_code == 401
