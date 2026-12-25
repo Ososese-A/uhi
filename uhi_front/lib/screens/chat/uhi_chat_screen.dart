@@ -44,6 +44,7 @@ class _UhiChatScreenState extends State<UhiChatScreen> {
   bool isLoadingMore = false;
   bool isSending = false;
   bool isAiDraft = false;
+  String notes = "";
   String writing = "";
   String? summary;
   String error = "";
@@ -313,7 +314,7 @@ class _UhiChatScreenState extends State<UhiChatScreen> {
   Future<void> draft () async {
     if (writing.isNotEmpty || UhiAi.isWriting.value || !await isAiReady() || !mounted) return;
     FocusScope.of(context).unfocus();
-    final notes = reply.text;
+    notes = reply.text;
     setState(() {
       writing = "draft";
       replyError = "";
@@ -326,6 +327,8 @@ class _UhiChatScreenState extends State<UhiChatScreen> {
       final isDone = text != null && text.isNotEmpty;
       reply.text = isDone ? text : notes;
       isAiDraft = isDone;
+      final missing = isDone ? UhiAi.missingNumbers(notes, text) : [];
+      if (missing.isNotEmpty) replyError = "The draft left out ${missing.join(" and ")} from your notes.";
     } catch (e) {
       if (mounted) reply.text = notes;
       failed(e);
@@ -407,9 +410,21 @@ class _UhiChatScreenState extends State<UhiChatScreen> {
         if (isDrafting || isAiDraft)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              isDrafting ? "Writing on this phone..." : "Drafted by AI. Read it and change it before you send.",
-              style: UhiText.extraSmallText.copyWith(fontWeight: FontWeight.w700),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isDrafting ? "Writing on this phone..." : "Drafted by AI. Read it and change it before you send.",
+                    style: UhiText.extraSmallText.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (!isDrafting)
+                  cancelBtn(title: "Undo", onTap: () => setState(() {
+                    reply.text = notes;
+                    isAiDraft = false;
+                    replyError = "";
+                  })),
+              ],
             ),
           ),
         Container(

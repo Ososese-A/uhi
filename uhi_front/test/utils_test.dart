@@ -51,8 +51,15 @@ void main() {
 
   test("the reply prompt carries the lawyer's own notes", () {
     final chat = [message("1", "Can he do this?")];
-    expect(UhiAi.replyPrompt(chat, notes: "come on Monday"), contains("The lawyer wants to say: come on Monday"));
-    expect(UhiAi.replyPrompt(chat), isNot(contains("The lawyer wants to say")));
+    expect(UhiAi.replyPrompt(chat, notes: "come on Monday"), contains("notes for the next message: come on Monday"));
+    expect(UhiAi.replyPrompt(chat), isNot(contains("notes for the next message")));
+  });
+
+  test("numbers the AI leaves out of the lawyer's notes are found", () {
+    const notes = "consultation 20k, tuesday 11am";
+    expect(UhiAi.missingNumbers(notes, "Please come on Tuesday at 11:00. The fee is 20,000."), isEmpty);
+    expect(UhiAi.missingNumbers(notes, "Please come on Tuesday at 11 am."), ["20000"]);
+    expect(UhiAi.missingNumbers("ask for 21 days", "Please ask for 14 days."), ["21"]);
   });
 
   test("AI text is cleaned of wrappers and markdown", () {
