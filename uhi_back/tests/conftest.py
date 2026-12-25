@@ -11,6 +11,7 @@ from cryptography.fernet import Fernet
 from app import create_app
 from app.extensions import mongo
 from app.services import inbox, numbers, whatsapp
+from app.services.office import office_state
 
 META_SECRET = "test-meta-secret"
 NUMBER_ID = "1000"
@@ -46,6 +47,16 @@ def clean(app):
     app.config.update(RATE_LIMIT_ENABLED=False, FREE_MESSAGES_PER_MONTH=1000)
     for name in mongo.db.list_collection_names():
         mongo.db[name].delete_many({})
+
+
+@pytest.fixture(autouse=True)
+def steady_clock(monkeypatch):
+    """An office with any hours counts as open, so results do not depend on the time of day."""
+
+    def state(office, now):
+        return (True, None) if any(office["days"].values()) else office_state(office, now)
+
+    monkeypatch.setattr(inbox, "office_state", state)
 
 
 @pytest.fixture
