@@ -1,6 +1,7 @@
 import time
 
 import pytest
+from pymongo.errors import AutoReconnect
 
 from app.extensions import mongo
 from app.services import inbox, whatsapp
@@ -256,3 +257,27 @@ def test_what_is_sent_to_whatsapp(app, lawyer, monkeypatch):
     assert seen["json"]["to"] == CLIENT and seen["headers"]["Authorization"] == "Bearer token"
     whatsapp.send_text(number, {"user_id": "NG.1"}, "Hi")
     assert seen["json"]["recipient"] == "NG.1" and "to" not in seen["json"]
+
+
+def test_worker_keeps_going_when_the_database_is_away(app, monkeypatch):
+    class Stop(Exception):
+        pass
+
+    results = iter([AutoReconnect(), 0])
+    pauses = []
+
+    def process():
+        result = next(results)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    def sleep(seconds):
+        pauses.append(seconds)
+        if len(pauses) == 2:
+            raise Stop
+
+    monkeypatch.setattr(inbox, "process_waiting", process)
+    monkeypatch.setattr("app.cli.time.sleep", sleep)
+    outcome = app.test_cli_runner().invoke(args=["run-worker"])
+    assert isinstance(outcome.exception, Stop) and len(pauses) == 2

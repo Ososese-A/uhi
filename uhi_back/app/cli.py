@@ -2,6 +2,7 @@ import time
 
 import click
 from cryptography.fernet import Fernet
+from pymongo.errors import PyMongoError
 
 from app.extensions import mongo
 from app.services import inbox, numbers
@@ -36,7 +37,14 @@ def register_commands(app):
     def run_worker(once):
         """Retry WhatsApp messages that could not be processed on arrival."""
         while True:
-            done = inbox.process_waiting()
+            try:
+                done = inbox.process_waiting()
+            except PyMongoError as error:
+                if once:
+                    raise
+                # The database is away for a moment. Messages wait there until it returns.
+                app.logger.error("worker_paused kind=%s", type(error).__name__)
+                done = 0
             if once:
                 print(f"Processed {done} messages.")
                 return
